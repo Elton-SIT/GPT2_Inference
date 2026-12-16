@@ -224,15 +224,18 @@ static Tensor ExtractTensor(u8* start) {
 
 //complete spagetti for now i really dont give a fk
 //this function is supposed to parse safetensors
-LoadedParams ProcessModelParams(DEBUGReadFileResult weights) {
+LoadedParams ProcessModelParams(DEBUGReadFileResult weights, void* weights_block) {
   LoadedParams result;
-  result.file_data = weights;
+  result.weights_block = weights_block;
 
   //first 8 bytes is header size
   u64 header_size = LoadU64_LE((u8*)weights.file_memory);
 
   u8* header_start = (u8*)weights.file_memory + 8;
   u8* header_end = header_start + header_size;
+
+  //Copy out the weights
+  memcpy(result.weights_block, header_end, weights.file_size - 8 - header_size);
 
   //Tensor names, just match it ig
   //non-layer types
@@ -285,55 +288,55 @@ LoadedParams ProcessModelParams(DEBUGReadFileResult weights) {
         Assert(idx < 12);
 
         if(AreBytesSame((u8*)type_start, (u8*)ln_1_weight, ArrayCount(ln_1_weight) - 1)) {
-          result.layers[idx].ln_1_weight = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].ln_1_weight = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)ln_1_bias, ArrayCount(ln_1_bias) - 1)) {
-          result.layers[idx].ln_1_bias = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].ln_1_bias = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)ln_2_weight, ArrayCount(ln_2_weight) - 1)) {
-          result.layers[idx].ln_2_weight = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].ln_2_weight = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)ln_2_bias, ArrayCount(ln_2_bias) - 1)) {
-          result.layers[idx].ln_2_bias = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].ln_2_bias = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)attn_bias, ArrayCount(attn_bias) - 1)) {
-          result.layers[idx].attn_bias = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].attn_bias = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)attn_proj_weight, ArrayCount(attn_proj_weight) - 1)) {
-          result.layers[idx].attn_proj_weight = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].attn_proj_weight = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)attn_proj_bias, ArrayCount(attn_proj_bias) - 1)) {
-          result.layers[idx].attn_proj_bias = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].attn_proj_bias = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)attn_attn_weight, ArrayCount(attn_attn_weight) - 1)) {
-          result.layers[idx].attn_attn_weight = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].attn_attn_weight = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)attn_attn_bias, ArrayCount(attn_attn_bias) - 1)) {
-          result.layers[idx].attn_attn_bias = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].attn_attn_bias = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)mlp_fc_weight, ArrayCount(mlp_fc_weight) - 1)) {
-          result.layers[idx].mlp_fc_weight = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].mlp_fc_weight = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)mlp_fc_bias, ArrayCount(mlp_fc_bias) - 1)) {
-          result.layers[idx].mlp_fc_bias = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].mlp_fc_bias = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)mlp_proj_weight, ArrayCount(mlp_proj_weight) - 1)) {
-          result.layers[idx].mlp_proj_weight = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].mlp_proj_weight = GetTensorMatrix(tensor, result.weights_block);
         }
         else if(AreBytesSame((u8*)type_start, (u8*)mlp_proj_bias, ArrayCount(mlp_proj_bias) - 1)) {
-          result.layers[idx].mlp_proj_bias = GetTensorMatrix(tensor, header_end);
+          result.layers[idx].mlp_proj_bias = GetTensorMatrix(tensor, result.weights_block);
         }
 
       }
       //Check for non-layer types
       else if(AreBytesSame((u8*)name, (u8*)pos_emb, ArrayCount(pos_emb) - 1)) {
-        result.position_embedding = GetTensorMatrix(tensor, header_end);
+        result.position_embedding = GetTensorMatrix(tensor, result.weights_block);
       } else if(AreBytesSame((u8*)name, (u8*)tok_emb, ArrayCount(tok_emb) - 1)) {
-        result.token_embedding = GetTensorMatrix(tensor, header_end);
+        result.token_embedding = GetTensorMatrix(tensor, result.weights_block);
       } else if(AreBytesSame((u8*)name, (u8*)ln_f_weight, ArrayCount(ln_f_weight) - 1)) {
-        result.ln_f_weight = GetTensorMatrix(tensor, header_end);
+        result.ln_f_weight = GetTensorMatrix(tensor, result.weights_block);
       } else if(AreBytesSame((u8*)name, (u8*)ln_f_bias, ArrayCount(ln_f_bias) - 1)) {
-        result.ln_f_bias = GetTensorMatrix(tensor, header_end);
+        result.ln_f_bias = GetTensorMatrix(tensor, result.weights_block);
       }
     }
 

@@ -85,9 +85,8 @@ struct LayerParams {
 };
 
 struct LoadedParams {
-  DEBUGReadFileResult file_data;  //all the weights and stuff are here
-                                  //not sure if want to copy out into own data structure
-                                  //maybe since everything is matrix mul, its okay to leave it
+  void* weights_block;  //copied out memory of all the weights and stuff for tensors
+                        //aligned to page boundary
   //eventually can probably convert into another format,
   //no need to store chars/directly store offset pointers?
   FlatMatrix token_embedding;         //1024, 768

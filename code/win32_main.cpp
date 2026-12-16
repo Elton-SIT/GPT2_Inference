@@ -113,8 +113,12 @@ void main() {
   //char text[] = "What'sĠupĠwithĠtheĠtokenizer?ĠSomet";
   char text[] = "SomebodyĠonceĠtoldĠme,ĠtheĠworldĠwasĠgonnaĠrollĠme.ĠIĠain't";
 
+  //copy out all the weights so that it is aligned
   DEBUGReadFileResult model_params = SimpleReadFile("model.safetensors");
-  LoadedParams params = ProcessModelParams(model_params);
+  void* weights_block = VirtualAlloc(0, (size_t)model_params.file_size,
+                                     MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
+  LoadedParams params = ProcessModelParams(model_params, weights_block);
+  VirtualFree(model_params.file_memory, 0, MEM_RELEASE);
 
   DEBUGReadFileResult bbpe_data = SimpleReadFile("merges.txt");
 
