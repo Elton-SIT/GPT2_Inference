@@ -82,6 +82,18 @@ b32 SimpleWriteFile(const char* file_name, u32 mem_size, void* memory) {
 
 void main() {
 
+  //For testing mat mul correctness, dont delete, first shld be 90, last shld be 600
+  //all -1
+  //f32 left[] = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20};
+  //f32 right[] = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
+  //f32 bias[] = {-1,-1,-1,-1};
+  //f32 out[20];
+  //FlatMatrix l_mat; l_mat.row = 5; l_mat.col = 4; l_mat.data = left;
+  //FlatMatrix r_mat; r_mat.row = 4; r_mat.col = 4; r_mat.data = right;
+  //FlatMatrix b_mat; b_mat.row = 1; b_mat.col = 4; b_mat.data = bias;
+  //FlatMatrix o_mat; o_mat.row = 5; o_mat.col = 4; o_mat.data = out;
+  //Conv1D(l_mat, r_mat, b_mat, o_mat);
+
   //For timing information
   LARGE_INTEGER perf_frequency_out;
   QueryPerformanceFrequency(&perf_frequency_out);
@@ -90,7 +102,7 @@ void main() {
   //some random default output buffer for now
   char output_buffer[1024]{};
 
-  u64 total_memory_size = Megabytes(2);
+  u64 total_memory_size = Megabytes(40);
   void* memory_block = VirtualAlloc(0, (size_t)total_memory_size,
                                     MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
 
@@ -125,6 +137,10 @@ void main() {
   }
 
   InferenceInput input = Encode(&bbpe, &embeddings);
+  //add 900 tokens just because
+  //for(u32 i = 0; i < 900; ++i) {
+  //  input.encoded_tokens.push_back(i);
+  //}
 
   //print current input ids
   LARGE_INTEGER inference_start = Win32GetWallClock();
