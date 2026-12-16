@@ -591,7 +591,7 @@ static void Conv1DV6(const f32* __restrict mat,
 
 #undef BLOCK_DIMS
 #define BLOCK_DIMS 8
-//Tranpose local buffer to setup for simd
+//first attempt to simd
 static void Conv1DV7(const f32* __restrict mat,
                      const f32* __restrict weight,
                      const f32* __restrict bias,
@@ -729,137 +729,7 @@ static void Conv1DV7(const f32* __restrict mat,
       }
     }
 }
-static void Conv1DV7_1(const f32* __restrict mat,
-                     const f32* __restrict weight,
-                     const f32* __restrict bias,
-                     f32* __restrict buffer,
-                     u32 mat_row, u32 weight_col, u32 mat_col) {
-  u32 mat_row_blocks = mat_row / BLOCK_DIMS;
-  u32 mat_col_blocks = mat_col / BLOCK_DIMS;
-  u32 weight_col_blocks = weight_col / BLOCK_DIMS;
 
-  u32 mat_row_remainder = mat_row - mat_row_blocks * BLOCK_DIMS;
-
-  alignas(64) f32 m_block[BLOCK_DIMS * BLOCK_DIMS]{};
-  alignas(64) f32 w_block[BLOCK_DIMS * BLOCK_DIMS]{};
-  alignas(64) f32 b_block[BLOCK_DIMS * BLOCK_DIMS]{};
-
-  for(u32 m_row_block = 0; m_row_block < mat_row_blocks; ++m_row_block) {
-    u32 r_start = m_row_block * BLOCK_DIMS;
-    for(u32 w_col_block = 0; w_col_block < weight_col_blocks; ++w_col_block) {
-      u32 w_c_start = w_col_block * BLOCK_DIMS;
-
-      //copy out to buffer
-      for(u32 row = 0; row < BLOCK_DIMS; ++row) {
-        for(u32 col = 0; col < BLOCK_DIMS; ++col) {
-          u32 w = w_c_start + col;
-          b_block[col*BLOCK_DIMS + row] = bias[w];
-        }
-      }
-
-      for(u32 m_col_block = 0; m_col_block < mat_col_blocks; ++m_col_block) {
-        u32 c_start = m_col_block * BLOCK_DIMS;
-
-        for(u32 row = 0; row < BLOCK_DIMS; ++row) {
-          for(u32 col = 0; col < BLOCK_DIMS; ++col) {
-            u32 r = r_start + row;
-            u32 w = w_c_start + col;
-            u32 rc = c_start + col;
-            u32 wc = c_start + row;
-
-            m_block[col * BLOCK_DIMS + row] = mat[r * mat_col + rc];
-            w_block[row * BLOCK_DIMS + col] = weight[wc * weight_col + w];
-          }
-        }
-
-        //mat mul
-
-        //256 bits same as block dims
-        for(u32 b_row = 0; b_row < BLOCK_DIMS; ++b_row) {
-          __m256 accum{};
-          for(u32 b_col = 0; b_col < BLOCK_DIMS; ++b_col) {
-            __m256 left = _mm256_load_ps(m_block + b_row * BLOCK_DIMS);
-            __m256 right = _mm256_load_ps(w_block + b_row * BLOCK_DIMS);
-            //somehow shuffle according to b_col
-            accum = _mm256_add_ps(accum, _mm256_mul_ps(left, right));
-          }
-          //Add in the bias
-          accum = _mm256_add_ps(accum, _mm256_load_ps(buffer + b_row * BLOCK_DIMS));
-          _mm256_store_ps(buffer + b_row * BLOCK_DIMS, accum);
-        }
-      }
-      //copy out to buffer
-      for(u32 row = 0; row < BLOCK_DIMS; ++row) {
-        for(u32 col = 0; col < BLOCK_DIMS; ++col) {
-          u32 r = r_start + row;
-          u32 w = w_c_start + col;
-
-          buffer[r * weight_col + w] = b_block[col * BLOCK_DIMS + row];
-        }
-      }
-    }
-  }
-
-  //remainder
-    u32 r_start = mat_row_blocks * BLOCK_DIMS;
-    for(u32 w_col_block = 0; w_col_block < weight_col_blocks; ++w_col_block) {
-      u32 w_c_start = w_col_block * BLOCK_DIMS;
-
-      //copy out to buffer
-      for(u32 row = 0; row < mat_row_remainder; ++row) {
-        for(u32 col = 0; col < BLOCK_DIMS; ++col) {
-          u32 w = w_c_start + col;
-          b_block[row*BLOCK_DIMS + col] = bias[w];
-        }
-      }
-
-      for(u32 m_col_block = 0; m_col_block < mat_col_blocks; ++m_col_block) {
-        u32 c_start = m_col_block * BLOCK_DIMS;
-
-        for(u32 row = 0; row < mat_row_remainder; ++row) {
-          for(u32 col = 0; col < BLOCK_DIMS; ++col) {
-            u32 r = r_start + row;
-            u32 w = w_c_start + col;
-            u32 rc = c_start + col;
-            u32 wc = c_start + row;
-
-            m_block[row * BLOCK_DIMS + col] = mat[r * mat_col + rc];
-            w_block[row * BLOCK_DIMS + col] = weight[wc * weight_col + w];
-          }
-        }
-
-        for(u32 row = mat_row_remainder; row < BLOCK_DIMS; ++row) {
-          for(u32 col = 0; col < BLOCK_DIMS; ++col) {
-            u32 w = w_c_start + col;
-            u32 wc = c_start + row;
-            w_block[row * BLOCK_DIMS + col] = weight[wc * weight_col + w];
-          }
-        }
-
-        //mat mul
-        for(u32 b_row = 0; b_row < mat_row_remainder; ++b_row) {
-          for(u32 b_col = 0; b_col < BLOCK_DIMS; ++b_col) {
-            for(u32 w_col = 0; w_col < BLOCK_DIMS; ++w_col) {
-              b_block[b_row * BLOCK_DIMS + w_col] +=
-                m_block[b_row * BLOCK_DIMS + b_col] *
-                w_block[b_col * BLOCK_DIMS + w_col];
-            }
-          }
-        }
-      }
-      //copy out to buffer
-      for(u32 row = 0; row < mat_row_remainder; ++row) {
-        for(u32 col = 0; col < BLOCK_DIMS; ++col) {
-          u32 r = r_start + row;
-          u32 w = w_c_start + col;
-
-          buffer[r * weight_col + w] = b_block[row * BLOCK_DIMS + col];
-        }
-      }
-    }
-}
-
-//for now i continue work on v2
 static inline void Conv1D(const FlatMatrix mat, const FlatMatrix weight, const FlatMatrix bias, FlatMatrix buffer) {
   //Conv1DV0(mat, weight, bias, buffer);
   //Conv1DV1(mat, weight, bias, buffer);

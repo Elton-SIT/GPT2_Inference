@@ -14,5 +14,5 @@ pushd ..\build_gpt2
 
 REM optimization switches: -O2, -fp:fast(maybe dont do this)
 
-cl %ReleaseCompilerFlags% %CommonCompilerFlags% -Fmwin32_main.map  "..\GPT2Inference\code\win32_main.cpp" /link %CommonLinkerFlags%
+cl %DebugCompilerFlags% %CommonCompilerFlags% -Fmwin32_main.map  "..\GPT2Inference\code\win32_main.cpp" /link %CommonLinkerFlags%
 popd

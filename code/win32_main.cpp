@@ -137,15 +137,15 @@ void main() {
   }
 
   InferenceInput input = Encode(&bbpe, &embeddings);
-  //add 900 tokens just because
-  //for(u32 i = 0; i < 900; ++i) {
-  //  input.encoded_tokens.push_back(i);
-  //}
+  //add 900 tokens to fill up the context in order to stress test
+  for(u32 i = 0; i < 900; ++i) {
+    input.encoded_tokens.push_back(i);
+  }
 
   //print current input ids
   LARGE_INTEGER inference_start = Win32GetWallClock();
   //here we convert the embedding ID to the actual embedding vector
-  u32 num_tokens_to_generate = 20;
+  u32 num_tokens_to_generate = 2;
 
   //just a rough scale of how much time each part is taking
   f32 residual_copy_time = 0.F;
